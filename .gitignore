@@ -1,0 +1,7 @@
+# Never commit the private signing key or build outputs
+*.pem
+*.crx
+*.zip
+dist/
+_metadata/
+__pycache__/

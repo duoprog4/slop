@@ -1,0 +1,7 @@
+.adsbygoogle,
+ins.adsbygoogle,
+[id^="google_ads_"],
+[class*="ad-banner"],
+[class*="sponsored-content"] {
+  display: none !important;
+}

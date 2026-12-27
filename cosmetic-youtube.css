@@ -1,0 +1,6 @@
+ytd-ad-slot-renderer,
+ytd-banner-promo-renderer,
+#player-ads,
+.ytp-ad-overlay-container {
+  display: none !important;
+}

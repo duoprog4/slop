@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Terminal-Browse AdBlock</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header>
+    <span class="title">Terminal-Browse AdBlock</span>
+    <span id="status-pill" class="pill pill-on">ON</span>
+  </header>
+
+  <main>
+    <div id="site-card" class="card">
+      <div id="site-host" class="host">—</div>
+      <div id="site-desc" class="desc">Checking current tab…</div>
+      <button id="toggle-btn" class="btn" disabled>Loading…</button>
+    </div>
+
+    <section class="card update-card">
+      <div class="update-header">
+        <span class="section-label no-margin">Updates</span>
+        <span id="ext-version" class="version-tag">v1.2.0</span>
+      </div>
+      <div id="update-status" class="update-status">Checking status…</div>
+      <div id="update-meta" class="update-meta"></div>
+      <button id="update-btn" class="btn btn-update">Check for updates</button>
+      <div id="update-actions" class="update-actions hidden">
+        <a id="download-crx-link" class="link-btn hidden" href="#" target="_blank" rel="noreferrer">Download extension (.crx)</a>
+        <a id="download-vaft-link" class="link-btn hidden" href="https://raw.githubusercontent.com/xBandaku/TwitchAdSolutions/master/vaft/vaft.user.js" target="_blank" rel="noreferrer">Download vaft</a>
+        <div id="update-hint" class="update-hint">Or run <code>update.ps1</code> in the extension folder and click Reload in <code>helium://extensions</code>.</div>
+      </div>
+    </section>
+
+    <section id="allowlist-section" class="allowlist hidden">
+      <div class="section-label">Paused sites</div>
+      <ul id="allowlist"></ul>
+    </section>
+  </main>
+
+  <script src="popup.js"></script>
+</body>
+</html>

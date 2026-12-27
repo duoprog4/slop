@@ -1,0 +1,31 @@
+[
+  { "id": 1,  "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||doubleclick.net^" } },
+  { "id": 2,  "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||googlesyndication.com^" } },
+  { "id": 3,  "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||googleadservices.com^" } },
+  { "id": 4,  "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||adservice.google.com^" } },
+  { "id": 5,  "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||taboola.com^" } },
+  { "id": 6,  "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||outbrain.com^" } },
+  { "id": 7,  "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||criteo.com^" } },
+  { "id": 8,  "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||rubiconproject.com^" } },
+  { "id": 9,  "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||pubmatic.com^" } },
+  { "id": 10, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||openx.net^" } },
+  { "id": 11, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||adnxs.com^" } },
+  { "id": 12, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||amazon-adsystem.com^" } },
+  { "id": 13, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||scorecardresearch.com^" } },
+  { "id": 14, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||quantserve.com^" } },
+
+  { "id": 15, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||google-analytics.com/analytics.js", "resourceTypes": ["script"] } },
+  { "id": 16, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||googletagmanager.com/gtag/js", "resourceTypes": ["script"] } },
+  { "id": 17, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||pagead2.googlesyndication.com^" } },
+  { "id": 18, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||youtube.com/api/stats/ads^" } },
+  { "id": 19, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||youtube.com/pagead/^" } },
+  { "id": 20, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||youtube.com/ptracking^" } },
+  { "id": 21, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||youtube.com/youtubei/v1/player/ad_break^" } },
+  { "id": 22, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||youtube.com/get_midroll_info^" } },
+  { "id": 23, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||googleads.g.doubleclick.net^" } },
+  { "id": 24, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||static.doubleclick.net^" } },
+
+  { "id": 25, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||edge.ads.twitch.tv^" } },
+  { "id": 26, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||ads.twitch.tv^" } },
+  { "id": 27, "priority": 1, "action": { "type": "block" }, "condition": { "urlFilter": "||video-effects.twitch.tv^" } }
+]
