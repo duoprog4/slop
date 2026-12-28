@@ -170,6 +170,8 @@ main {
   width: 100%;
   text-align: center;
   text-decoration: none;
+  font-family: inherit;
+  cursor: pointer;
   border-radius: 6px;
   padding: 7px 10px;
   font-size: 12px;
@@ -178,6 +180,11 @@ main {
   color: #f0b86c;
   border: 1px solid #63512f;
   margin-bottom: 6px;
+}
+
+.link-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .link-btn.hidden {

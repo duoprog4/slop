@@ -1,0 +1,140 @@
+name: Auto-release CRX on vaft update
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Force build and release even if vaft is unchanged'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check for vaft update
+        id: vaft
+        env:
+          FORCE_RELEASE: ${{ github.event.inputs.force == 'true' }}
+        run: |
+          python3 - <<'PY'
+          import os, re, urllib.request
+          from pathlib import Path
+
+          VAFT_URL = "https://raw.githubusercontent.com/xBandaku/TwitchAdSolutions/master/vaft/vaft.user.js"
+          vaft_path = Path("twitch-vaft.js")
+
+          def get_ver(text: str) -> str:
+              m = re.search(r"//\s*@version\s+(\S+)", text[:4096])
+              return m.group(1).strip() if m else ""
+
+          def parse_ver(v: str) -> tuple[int, ...]:
+              return tuple(int(p) if p.isdigit() else 0 for p in v.split("."))
+
+          old_text = vaft_path.read_text(encoding="utf-8", errors="replace") if vaft_path.exists() else ""
+          old_ver = get_ver(old_text)
+
+          with urllib.request.urlopen(VAFT_URL, timeout=30) as resp:
+              new_text = resp.read().decode("utf-8")
+
+          if "// ==UserScript==" not in new_text:
+              raise SystemExit("Downloaded vaft.user.js is missing ==UserScript== header")
+
+          new_ver = get_ver(new_text)
+          if not new_ver:
+              raise SystemExit("Could not parse @version from downloaded vaft.user.js")
+
+          vaft_updated = (not old_ver) or (parse_ver(new_ver) > parse_ver(old_ver))
+          if vaft_updated:
+              vaft_path.write_text(new_text, encoding="utf-8")
+
+          force = os.environ.get("FORCE_RELEASE", "").lower() == "true"
+          should_release = vaft_updated or force
+
+          out_path = Path(os.environ["GITHUB_OUTPUT"])
+          with out_path.open("a", encoding="utf-8") as fh:
+              fh.write(f"old_vaft={old_ver}\n")
+              fh.write(f"new_vaft={new_ver}\n")
+              fh.write(f"vaft_updated={'true' if vaft_updated else 'false'}\n")
+              fh.write(f"should_release={'true' if should_release else 'false'}\n")
+
+          print(f"vaft local={old_ver} remote={new_ver} updated={vaft_updated} should_release={should_release}")
+          PY
+
+      - name: Bump patch version in manifest.json
+        if: steps.vaft.outputs.should_release == 'true'
+        id: bump
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          p = Path("manifest.json")
+          data = json.loads(p.read_text(encoding="utf-8"))
+          parts = [int(x) for x in data["version"].split(".")]
+          while len(parts) < 3:
+              parts.append(0)
+          parts[2] += 1
+          new_ver = ".".join(str(x) for x in parts)
+          data["version"] = new_ver
+          p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"new_version={new_ver}\n")
+
+          print(f"Bumped manifest.json to {new_ver}")
+          PY
+
+      - name: Pack and sign CRX3
+        if: steps.vaft.outputs.should_release == 'true'
+        env:
+          CRX_SIGNING_KEY: ${{ secrets.CRX_SIGNING_KEY }}
+        run: |
+          if [ -z "$CRX_SIGNING_KEY" ]; then
+            echo "ERROR: CRX_SIGNING_KEY secret is not set" >&2
+            exit 1
+          fi
+          printf '%s\n' "$CRX_SIGNING_KEY" > /tmp/helium-adblock-key.pem
+          chmod 600 /tmp/helium-adblock-key.pem
+          python3 pack-crx.py --src . --key /tmp/helium-adblock-key.pem
+          cp -f dist/updates.xml updates.xml
+          rm -f /tmp/helium-adblock-key.pem
+
+      - name: Clean up signing key
+        if: always()
+        run: rm -f /tmp/helium-adblock-key.pem
+
+      - name: Commit and push updated files
+        if: steps.vaft.outputs.should_release == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add twitch-vaft.js manifest.json updates.xml
+          if [ "${{ steps.vaft.outputs.vaft_updated }}" = "true" ]; then
+            git commit -m "chore: auto-release v${{ steps.bump.outputs.new_version }} (vaft v${{ steps.vaft.outputs.new_vaft }})"
+          else
+            git commit -m "chore: auto-release v${{ steps.bump.outputs.new_version }}"
+          fi
+          git push
+
+      - name: Publish GitHub Release
+        if: steps.vaft.outputs.should_release == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v${{ steps.bump.outputs.new_version }}"
+          if [ "${{ steps.vaft.outputs.vaft_updated }}" = "true" ]; then
+            NOTES="Automated release updating twitch-vaft from v${{ steps.vaft.outputs.old_vaft }} to v${{ steps.vaft.outputs.new_vaft }}."
+          else
+            NOTES="Automated release ${TAG} (vaft v${{ steps.vaft.outputs.new_vaft }})."
+          fi
+          gh release create "$TAG" dist/terminal-browse-adblock.crx --title "$TAG" --notes "$NOTES"

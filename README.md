@@ -33,10 +33,20 @@ powershell -ExecutionPolicy Bypass -File .\release.ps1
 powershell -ExecutionPolicy Bypass -File .\release.ps1 -UpdateVaft -Bump patch
 ```
 
-To publish an update:
+To publish an update manually:
 1. Upload `dist/terminal-browse-adblock.crx` to the matching GitHub Release tag (e.g. `v1.2.1`) at the `codebase` URL in `dist/updates.xml`.
-2. Commit and push `dist/updates.xml` as `updates.xml` at the `update_url` location.
-3. Chromium/Helium checks `update_url` periodically and installs the newer `.crx` when permitted (and clicking **Check for updates** in the popup checks both `updates.xml` and `vaft.user.js` immediately).
+2. Commit and push `updates.xml` (automatically synced from `dist/updates.xml` by `release.ps1`).
+3. Chromium/Helium checks `update_url` periodically and installs the newer `.crx` when permitted (and clicking **Check for updates** in the popup calls `chrome.runtime.requestUpdateCheck()` and checks both `updates.xml` and `vaft.user.js` immediately).
+
+### Automated Daily Releases (GitHub Actions)
+
+`.github/workflows/auto-release.yml` runs daily at 06:00 UTC (and can be triggered manually via **workflow_dispatch**). When a newer `vaft.user.js` is detected:
+1. Updates `twitch-vaft.js` and bumps the patch version in `manifest.json`.
+2. Signs a new CRX3 using the `CRX_SIGNING_KEY` repository secret.
+3. Commits `twitch-vaft.js`, `manifest.json`, and `updates.xml` to `main`.
+4. Publishes a new GitHub Release with `terminal-browse-adblock.crx`.
+
+> **Important:** Chromium/Helium **never** auto-updates extensions loaded via **Load unpacked**. To get native auto-updates, remove the unpacked install in `helium://extensions` and install the signed `.crx` (`dist/terminal-browse-adblock.crx`).
 
 > **Keep `helium-adblock-key.pem` private and backed up.** Losing it changes your Extension ID, which breaks automatic updates for existing installs.
 

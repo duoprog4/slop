@@ -203,6 +203,41 @@ async function getLocalVaftVersion() {
   }
 }
 
+function requestNativeUpdateCheck() {
+  return new Promise((resolve) => {
+    try {
+      if (typeof chrome.runtime.requestUpdateCheck !== "function") {
+        resolve({ status: "", version: "" });
+        return;
+      }
+      const maybePromise = chrome.runtime.requestUpdateCheck((status, details) => {
+        if (chrome.runtime.lastError) {
+          resolve({ status: "", version: "" });
+          return;
+        }
+        resolve({
+          status: status || "",
+          version: (details && details.version) || ""
+        });
+      });
+      if (maybePromise && typeof maybePromise.then === "function") {
+        maybePromise
+          .then((res) => {
+            if (res && typeof res === "object") {
+              resolve({
+                status: res.status || "",
+                version: res.version || ""
+              });
+            }
+          })
+          .catch(() => resolve({ status: "", version: "" }));
+      }
+    } catch {
+      resolve({ status: "", version: "" });
+    }
+  });
+}
+
 async function getUpdateState() {
   const data = await chrome.storage.local.get(UPDATE_STORAGE_KEY);
   return data[UPDATE_STORAGE_KEY] || null;
@@ -237,10 +272,16 @@ async function checkForUpdates() {
     localVaftVersion,
     remoteVaftVersion: "",
     vaftUpdateAvailable: false,
+    nativeUpdateStatus: "",
+    nativeUpdateVersion: "",
     error: ""
   };
 
   const errors = [];
+
+  const nativeCheck = await requestNativeUpdateCheck();
+  state.nativeUpdateStatus = nativeCheck.status;
+  state.nativeUpdateVersion = nativeCheck.version;
 
   if (updateUrl) {
     try {
@@ -282,6 +323,8 @@ async function checkForUpdates() {
     state.error = `CRX (${state.extError}); ${errors.join("; ")}`;
   } else if (errors.length > 0) {
     state.error = errors.join("; ");
+  } else if (state.extError) {
+    state.error = `CRX (${state.extError})`;
   }
 
   await chrome.storage.local.set({ [UPDATE_STORAGE_KEY]: state });
@@ -290,46 +333,55 @@ async function checkForUpdates() {
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   (async () => {
-    if (msg.type === "getState") {
-      const [hosts, updateState, localVaftVersion] = await Promise.all([
-        getDisabledHosts(),
-        getUpdateState(),
-        getLocalVaftVersion()
-      ]);
-      sendResponse({
-        disabledHosts: hosts,
-        updateState,
-        localVaftVersion,
-        extensionVersion: chrome.runtime.getManifest().version
-      });
-    } else if (msg.type === "checkUpdates") {
-      const updateState = await checkForUpdates();
-      sendResponse({
-        ok: !updateState.error,
-        updateState,
-        extensionVersion: chrome.runtime.getManifest().version
-      });
-    } else if (msg.type === "toggleHost") {
-      const target = normalizeHost(msg.host);
-      if (!target) {
-        sendResponse({ ok: false });
-        return;
+    try {
+      if (msg.type === "getState") {
+        const [hosts, updateState, localVaftVersion] = await Promise.all([
+          getDisabledHosts(),
+          getUpdateState(),
+          getLocalVaftVersion()
+        ]);
+        sendResponse({
+          disabledHosts: hosts,
+          updateState,
+          localVaftVersion,
+          extensionVersion: chrome.runtime.getManifest().version
+        });
+      } else if (msg.type === "checkUpdates") {
+        const updateState = await checkForUpdates();
+        sendResponse({
+          ok: !updateState.error,
+          updateState,
+          extensionVersion: chrome.runtime.getManifest().version
+        });
+      } else if (msg.type === "toggleHost") {
+        const target = normalizeHost(msg.host);
+        if (!target) {
+          sendResponse({ ok: false });
+          return;
+        }
+        const hosts = await getDisabledHosts();
+        const idx = hosts.indexOf(target);
+        if (idx >= 0) hosts.splice(idx, 1);
+        else hosts.push(target);
+        const updated = await setDisabledHosts(hosts);
+        sendResponse({
+          ok: true,
+          disabled: updated.includes(target),
+          disabledHosts: updated
+        });
+      } else if (msg.type === "removeHost") {
+        const target = normalizeHost(msg.host);
+        const hosts = (await getDisabledHosts()).filter((h) => h !== target);
+        const updated = await setDisabledHosts(hosts);
+        sendResponse({ ok: true, disabledHosts: updated });
+      } else {
+        sendResponse({ ok: false, error: `Unknown message type: ${msg && msg.type}` });
       }
-      const hosts = await getDisabledHosts();
-      const idx = hosts.indexOf(target);
-      if (idx >= 0) hosts.splice(idx, 1);
-      else hosts.push(target);
-      const updated = await setDisabledHosts(hosts);
+    } catch (err) {
       sendResponse({
-        ok: true,
-        disabled: updated.includes(target),
-        disabledHosts: updated
+        ok: false,
+        error: err && err.message ? err.message : "Background error"
       });
-    } else if (msg.type === "removeHost") {
-      const target = normalizeHost(msg.host);
-      const hosts = (await getDisabledHosts()).filter((h) => h !== target);
-      const updated = await setDisabledHosts(hosts);
-      sendResponse({ ok: true, disabledHosts: updated });
     }
   })();
   return true;

@@ -31,8 +31,8 @@ const updateStatusEl = document.getElementById("update-status");
 const updateMetaEl = document.getElementById("update-meta");
 const updateBtn = document.getElementById("update-btn");
 const updateActionsEl = document.getElementById("update-actions");
+const applyNativeUpdateBtn = document.getElementById("apply-native-update-btn");
 const downloadCrxLink = document.getElementById("download-crx-link");
-const downloadVaftLink = document.getElementById("download-vaft-link");
 const updateHintEl = document.getElementById("update-hint");
 
 let activeTab = null;
@@ -57,24 +57,34 @@ function renderUpdateState(updateState, localVaftVersion, extensionVersion) {
 
   updateStatusEl.className = "update-status";
   updateActionsEl.classList.add("hidden");
+  applyNativeUpdateBtn.classList.add("hidden");
   downloadCrxLink.classList.add("hidden");
-  downloadVaftLink.classList.add("hidden");
+  updateHintEl.textContent = "";
 
   if (!updateState) {
-    updateStatusEl.textContent = `vaft v${localVer} installed`;
+    updateStatusEl.textContent =
+      localVer === "unknown"
+        ? "Extension needs reload in helium://extensions"
+        : `vaft v${localVer} installed`;
+    if (localVer === "unknown") {
+      updateStatusEl.classList.add("warn");
+    }
     updateMetaEl.textContent = "Not checked yet.";
     return;
   }
 
   updateMetaEl.textContent = formatCheckedAt(updateState.checkedAt);
 
+  if (updateState.nativeUpdateStatus === "update_available") {
+    applyNativeUpdateBtn.textContent = updateState.nativeUpdateVersion
+      ? `Restart to apply v${updateState.nativeUpdateVersion}`
+      : "Restart to apply update";
+    applyNativeUpdateBtn.classList.remove("hidden");
+    updateActionsEl.classList.remove("hidden");
+  }
   if (updateState.extUpdateAvailable && updateState.crxDownloadUrl) {
     downloadCrxLink.href = updateState.crxDownloadUrl;
     downloadCrxLink.classList.remove("hidden");
-    updateActionsEl.classList.remove("hidden");
-  }
-  if (updateState.vaftUpdateAvailable) {
-    downloadVaftLink.classList.remove("hidden");
     updateActionsEl.classList.remove("hidden");
   }
 
@@ -82,17 +92,18 @@ function renderUpdateState(updateState, localVaftVersion, extensionVersion) {
     updateStatusEl.textContent = `Updates available: ext v${updateState.remoteExtVersion}, vaft v${updateState.remoteVaftVersion}`;
     updateStatusEl.classList.add("warn");
     updateHintEl.textContent =
-      "Install the new .crx or run update.ps1 and reload in helium://extensions.";
+      "Helium auto-updates packed .crx installs from update_url (or click Update in helium://extensions).";
   } else if (updateState.extUpdateAvailable) {
     updateStatusEl.textContent = `Extension update available: v${updateState.localExtVersion || extensionVersion} → v${updateState.remoteExtVersion}`;
     updateStatusEl.classList.add("warn");
     updateHintEl.textContent =
-      "Helium updates packed .crx installs automatically from update_url, or download it above.";
+      "Helium auto-updates packed .crx installs from update_url (or click Update in helium://extensions).";
   } else if (updateState.vaftUpdateAvailable) {
     updateStatusEl.textContent = `vaft update available: v${localVer} → v${updateState.remoteVaftVersion}`;
     updateStatusEl.classList.add("warn");
-    updateHintEl.innerHTML =
-      "Or run <code>update.ps1</code> in the extension folder and click Reload in <code>helium://extensions</code>.";
+    updateHintEl.textContent =
+      "A new .crx release builds automatically daily; Helium will update once published.";
+    updateActionsEl.classList.remove("hidden");
   } else if (updateState.error) {
     updateStatusEl.textContent = `Check failed: ${updateState.error}`;
     updateStatusEl.classList.add("err");
@@ -176,26 +187,43 @@ toggleBtn.addEventListener("click", async () => {
   }
 });
 
+function sendMessageWithTimeout(msg, timeoutMs = 15000) {
+  return Promise.race([
+    chrome.runtime.sendMessage(msg),
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error("timeout")), timeoutMs)
+    )
+  ]);
+}
+
 updateBtn.addEventListener("click", async () => {
   updateBtn.disabled = true;
   updateBtn.textContent = "Checking…";
   updateStatusEl.className = "update-status";
   updateStatusEl.textContent = "Checking for updates…";
   try {
-    const res = await chrome.runtime.sendMessage({ type: "checkUpdates" });
+    const res = await sendMessageWithTimeout({ type: "checkUpdates" }, 15000);
     if (res && res.updateState) {
       renderUpdateState(res.updateState, "", res.extensionVersion);
     } else {
-      updateStatusEl.textContent = "Check failed: no response.";
+      updateStatusEl.textContent =
+        (res && res.error) || "Check failed: no response.";
       updateStatusEl.classList.add("err");
     }
-  } catch {
-    updateStatusEl.textContent = "Check failed: extension error.";
+  } catch (err) {
+    updateStatusEl.textContent =
+      err && err.message === "timeout"
+        ? "Timed out — click Reload on this extension in helium://extensions."
+        : "Check failed: extension error.";
     updateStatusEl.classList.add("err");
   } finally {
     updateBtn.disabled = false;
     updateBtn.textContent = "Check for updates";
   }
+});
+
+applyNativeUpdateBtn.addEventListener("click", () => {
+  chrome.runtime.reload();
 });
 
 (async () => {
