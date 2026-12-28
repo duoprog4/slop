@@ -21,13 +21,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check for vaft update
+      - name: Check for vaft and domain ruleset updates
         id: vaft
         env:
           FORCE_RELEASE: ${{ github.event.inputs.force == 'true' }}
         run: |
+          python3 build-rules.py
           python3 - <<'PY'
-          import os, re, urllib.request
+          import datetime, os, re, subprocess, urllib.request
           from pathlib import Path
 
           VAFT_URL = "https://raw.githubusercontent.com/xBandaku/TwitchAdSolutions/master/vaft/vaft.user.js"
@@ -57,17 +58,24 @@ jobs:
           if vaft_updated:
               vaft_path.write_text(new_text, encoding="utf-8")
 
+          rules_diff = subprocess.run(
+              ["git", "diff", "--quiet", "--", "rules-domains.json"], check=False
+          )
+          rules_updated = rules_diff.returncode != 0
+          is_sunday = datetime.datetime.now(datetime.timezone.utc).isoweekday() == 7
+
           force = os.environ.get("FORCE_RELEASE", "").lower() == "true"
-          should_release = vaft_updated or force
+          should_release = vaft_updated or (rules_updated and is_sunday) or force
 
           out_path = Path(os.environ["GITHUB_OUTPUT"])
           with out_path.open("a", encoding="utf-8") as fh:
               fh.write(f"old_vaft={old_ver}\n")
               fh.write(f"new_vaft={new_ver}\n")
               fh.write(f"vaft_updated={'true' if vaft_updated else 'false'}\n")
+              fh.write(f"rules_updated={'true' if rules_updated else 'false'}\n")
               fh.write(f"should_release={'true' if should_release else 'false'}\n")
 
-          print(f"vaft local={old_ver} remote={new_ver} updated={vaft_updated} should_release={should_release}")
+          print(f"vaft local={old_ver} remote={new_ver} updated={vaft_updated} rules_updated={rules_updated} is_sunday={is_sunday} should_release={should_release}")
           PY
 
       - name: Bump patch version in manifest.json
@@ -118,7 +126,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add twitch-vaft.js manifest.json updates.xml
+          git add twitch-vaft.js rules-domains.json manifest.json updates.xml
           if [ "${{ steps.vaft.outputs.vaft_updated }}" = "true" ]; then
             git commit -m "chore: auto-release v${{ steps.bump.outputs.new_version }} (vaft v${{ steps.vaft.outputs.new_vaft }})"
           else
