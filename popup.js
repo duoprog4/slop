@@ -32,7 +32,7 @@ const updateMetaEl = document.getElementById("update-meta");
 const updateBtn = document.getElementById("update-btn");
 const updateActionsEl = document.getElementById("update-actions");
 const applyNativeUpdateBtn = document.getElementById("apply-native-update-btn");
-const downloadCrxLink = document.getElementById("download-crx-link");
+const openExtensionsBtn = document.getElementById("open-extensions-btn");
 const updateHintEl = document.getElementById("update-hint");
 
 let activeTab = null;
@@ -58,7 +58,7 @@ function renderUpdateState(updateState, localVaftVersion, extensionVersion) {
   updateStatusEl.className = "update-status";
   updateActionsEl.classList.add("hidden");
   applyNativeUpdateBtn.classList.add("hidden");
-  downloadCrxLink.classList.add("hidden");
+  openExtensionsBtn.classList.add("hidden");
   updateHintEl.textContent = "";
 
   if (!updateState) {
@@ -82,9 +82,8 @@ function renderUpdateState(updateState, localVaftVersion, extensionVersion) {
     applyNativeUpdateBtn.classList.remove("hidden");
     updateActionsEl.classList.remove("hidden");
   }
-  if (updateState.extUpdateAvailable && updateState.crxDownloadUrl) {
-    downloadCrxLink.href = updateState.crxDownloadUrl;
-    downloadCrxLink.classList.remove("hidden");
+  if (updateState.extUpdateAvailable) {
+    openExtensionsBtn.classList.remove("hidden");
     updateActionsEl.classList.remove("hidden");
   }
 
@@ -92,12 +91,12 @@ function renderUpdateState(updateState, localVaftVersion, extensionVersion) {
     updateStatusEl.textContent = `Updates available: ext v${updateState.remoteExtVersion}, vaft v${updateState.remoteVaftVersion}`;
     updateStatusEl.classList.add("warn");
     updateHintEl.textContent =
-      "Helium auto-updates packed .crx installs from update_url (or click Update in helium://extensions).";
+      "Helium auto-updates in the background, or click Update in helium://extensions.";
   } else if (updateState.extUpdateAvailable) {
     updateStatusEl.textContent = `Extension update available: v${updateState.localExtVersion || extensionVersion} → v${updateState.remoteExtVersion}`;
     updateStatusEl.classList.add("warn");
     updateHintEl.textContent =
-      "Helium auto-updates packed .crx installs from update_url (or click Update in helium://extensions).";
+      "Helium auto-updates in the background, or click Update in helium://extensions.";
   } else if (updateState.vaftUpdateAvailable) {
     updateStatusEl.textContent = `vaft update available: v${localVer} → v${updateState.remoteVaftVersion}`;
     updateStatusEl.classList.add("warn");
@@ -224,6 +223,10 @@ updateBtn.addEventListener("click", async () => {
 
 applyNativeUpdateBtn.addEventListener("click", () => {
   chrome.runtime.reload();
+});
+
+openExtensionsBtn.addEventListener("click", () => {
+  chrome.tabs.create({ url: "chrome://extensions" });
 });
 
 (async () => {
